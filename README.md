@@ -2,9 +2,9 @@
 
 *Developed by Brooks Mershon and Joy Patel for [Chris Tralie's](http://ctralie.com) Digital 3D Geometry (MATH 290) course at Duke University, spring 2016. Rebuilt in 2026.*
 
-**▶ [Interactive examples](https://bmershon.github.io/scissors/)**
+**▶ [Interactive examples](https://bmershon.github.io/scissors/docs/)**
 
-[![A star cut into pieces that rearrange into a heart](img/teaser.png)](https://bmershon.github.io/scissors/)
+[![A star cut into pieces that rearrange into a heart](img/teaser.png)](https://bmershon.github.io/scissors/docs/)
 
 The *scissors* module implements the *[equidecomposition](http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/)* of one [simple polygon](https://en.wikipedia.org/wiki/Simple_polygon) into another simple polygon of equal area. It cuts the first polygon into pieces that rearrange into the second by sliding and turning alone, with no flipping. This is also known as scissors congruence, and the Wallace–Bolyai–Gerwien theorem says it is always possible.
 
@@ -120,4 +120,4 @@ node test/quality.js     # how many pieces, and how many are slivers, over every
 npm run site      # builds and serves the examples at http://localhost:8000
 ```
 
-*build/scissors.mjs* is an ES module, *build/scissors.js* defines the global `scissors`, and *build/scissors.min.js* is the minified global build. The examples in *docs/* are published with GitHub Pages.
+*build/scissors.mjs* is an ES module, *build/scissors.js* defines the global `scissors`, and *build/scissors.min.js* is the minified global build. The examples in *docs/* are published with GitHub Pages (from `master`) at https://bmershon.github.io/scissors/docs/; the top-level *index.html* redirects there.
