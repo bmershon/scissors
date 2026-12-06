@@ -41,8 +41,8 @@ export const shapes = {
     const a = -Math.PI / 2 + (Math.PI * i) / 5, r = i % 2 ? 0.42 : 1;
     return [r * Math.cos(a), r * Math.sin(a)];
   }),
-  Heart: Array.from({ length: 48 }, (_, i) => {
-    const t = (2 * Math.PI * i) / 48;
+  Heart: Array.from({ length: 24 }, (_, i) => {
+    const t = (2 * Math.PI * i) / 24;
     return [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
   }),
   Arrow: [[-1, -0.35], [0.2, -0.35], [0.2, -0.8], [1, 0], [0.2, 0.8], [0.2, 0.35], [-1, 0.35]],
@@ -51,11 +51,11 @@ export const shapes = {
   // The circles meet at x = 0.625, y = ±0.7806.
   Moon: (() => {
     const deg = Math.PI / 180, P = [];
-    for (let i = 0; i <= 28; i++) { const a = (51.34 + (257.32 * i) / 28) * deg; P.push([Math.cos(a), Math.sin(a)]); }
-    for (let i = 1; i < 20; i++) { const a = (282.6 - (205.2 * i) / 20) * deg; P.push([0.45 + 0.8 * Math.cos(a), 0.8 * Math.sin(a)]); }
+    for (let i = 0; i <= 14; i++) { const a = (51.34 + (257.32 * i) / 14) * deg; P.push([Math.cos(a), Math.sin(a)]); }
+    for (let i = 1; i < 10; i++) { const a = (282.6 - (205.2 * i) / 10) * deg; P.push([0.45 + 0.8 * Math.cos(a), 0.8 * Math.sin(a)]); }
     return P;
   })(),
-  Circle: ring(40, 1),
+  Circle: ring(20, 1),
   Bolt: [[0.15, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.25, 1], [0.6, -0.25], [0.08, -0.25], [0.35, -1]],
   Key: [[-1, -0.35], [-0.35, -0.35], [-0.3, -0.12], [1, -0.12], [1, 0.12], [0.85, 0.12], [0.85, 0.35], [0.7, 0.35], [0.7, 0.12], [0.55, 0.12], [0.55, 0.28], [0.42, 0.28], [0.42, 0.12], [-0.3, 0.12], [-0.35, 0.35], [-1, 0.35]],
 };
@@ -194,3 +194,23 @@ export function blob(random, n) {
     return [r * Math.cos(a), r * Math.sin(a)];
   }));
 }
+
+// Random triangle with no angle under 25°, so it reads as a triangle, not a needle.
+export function randomTriangle(random = Math.random) {
+  for (;;) {
+    const P = Array.from({ length: 3 }, () => [random() * 2 - 1, random() * 2 - 1]);
+    const ok = P.every((p, i) => {
+      const a = P[(i + 1) % 3], b = P[(i + 2) % 3];
+      const u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]];
+      const cos = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v));
+      return Math.acos(Math.max(-1, Math.min(1, cos))) > (25 * Math.PI) / 180;
+    });
+    if (ok) return normalize(P);
+  }
+}
+
+// Random simple polygon with 5 to 9 corners.
+export function randomPolygon(random = Math.random) {
+  return blob(random, 5 + Math.floor(random() * 5));
+}
+

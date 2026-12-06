@@ -1,14 +1,20 @@
 import { equidecompose } from "./scissors.mjs";
 import {
   shapes, normalize, isSimple, tween, ease, clamp, stage, path, contains,
-  placeColor, groupColor, verify, blob, css, area,
+  placeColor, groupColor, verify, blob, css, area, randomTriangle, randomPolygon,
 } from "./lib.js";
 
 const names = Object.keys(shapes);
 const $ = (root, sel) => root.querySelector(sel);
 
-function fillSelect(select, value) {
-  select.innerHTML = names.map((n) => `<option${n === value ? " selected" : ""}>${n}</option>`).join("");
+// Shape menus; `random` adds shapes that are drawn fresh each time (see shapeFor).
+const randoms = { "Random triangle": randomTriangle, "Random polygon": randomPolygon };
+function fillSelect(select, value, random = true) {
+  const list = (random ? Object.keys(randoms) : []).concat(names);
+  select.innerHTML = list.map((n) => `<option${n === value ? " selected" : ""}>${n}</option>`).join("");
+}
+function shapeFor(name) {
+  return randoms[name] ? randoms[name]() : shapes[name];
 }
 
 // Extent of a set of polygons, for fitting a view.
@@ -65,29 +71,40 @@ function outline(ctx, P, view, dash = [5, 5]) {
 {
   const el = document.getElementById("morph"), from = $(el, "[data-from]"), to = $(el, "[data-to]");
   const play = $(el, "[data-play]"), slider = $(el, "[data-t]"), readout = $(el, "[data-readout]");
-  fillSelect(from, "Star"); fillSelect(to, "Heart");
+  fillSelect(from, "Random triangle"); fillSelect(to, "Square");
   let d, tweens, colors, delays, T = 0, clock = 0, playing = true, A, B;
   const s = stage($(el, "canvas"), () => draw());
 
+  let pieces, cachedFor = "";
   function build() {
-    A = shapes[from.value]; B = shapes[to.value];
+    A = shapeFor(from.value); B = shapeFor(to.value);
     const t0 = performance.now();
     d = equidecompose(A, B);
-    const ms = performance.now() - t0, pieces = d.pieces();
-    tweens = pieces.map((p) => tween(p.source, p.subject));
+    const ms = performance.now() - t0;
+    pieces = d.pieces();
     colors = pieces.map((p) => placeColor(p.source));
+    // Pieces on the side nearest the gap leave first.
     const xs = pieces.map((p) => mean(p.source)[0]), lo = Math.min(...xs), hi = Math.max(...xs);
-    delays = xs.map((x) => (0.3 * (x - lo)) / (hi - lo || 1));
+    delays = xs.map((x) => (0.3 * (hi - x)) / (hi - lo || 1));
     readout.textContent = `${pieces.length} pieces · cut in ${ms.toFixed(0)} ms`;
+    cachedFor = "";
     draw();
   }
 
+  // The source sits on the left and the subject on the right; pieces travel across.
   function draw() {
     if (!d || !s.w) return;
     const { ctx, w, h } = s, [ex, ey] = extent([A, B]);
-    const view = { x: w / 2, y: h / 2, k: 0.9 * Math.min(w / (2 * ex), h / (2 * ey)) };
+    const k = 0.86 * Math.min(w / (4 * ex), h / (2 * ey)), view = { x: w / 2, y: h / 2, k }, D = w / (4 * k);
+    const key = `${w}x${h}`;
+    if (key !== cachedFor) {
+      const shift = (P, dx) => P.map(([x, y]) => [x + dx, y]);
+      tweens = pieces.map((p) => tween(shift(p.source, -D), shift(p.subject, D)));
+      cachedFor = key;
+    }
     ctx.clearRect(0, 0, w, h);
-    outline(ctx, T < 0.5 ? B : A, view);
+    outline(ctx, A.map(([x, y]) => [x - D, y]), view);
+    outline(ctx, B.map(([x, y]) => [x + D, y]), view);
     drawPieces(ctx, tweens.map((tw, i) => tw(ease(clamp((T - delays[i]) / 0.7)))), colors, view);
   }
 
@@ -103,19 +120,19 @@ function outline(ctx, P, view, dash = [5, 5]) {
   });
   play.onclick = () => { playing = !playing; play.textContent = playing ? "Pause" : "Play"; };
   slider.oninput = () => { playing = false; play.textContent = "Play"; T = +slider.value; draw(); };
-  from.onchange = to.onchange = () => { clock = 0; build(); };
+  from.onchange = to.onchange = $(el, "[data-reroll]").onclick = () => { clock = 0; build(); };
   build();
 }
 
 /* ---------- 02 pairs ---------- */
 {
   const el = document.getElementById("pairs"), from = $(el, "[data-from]"), to = $(el, "[data-to]"), readout = $(el, "[data-readout]");
-  fillSelect(from, "Cross"); fillSelect(to, "Moon");
+  fillSelect(from, "Random polygon"); fillSelect(to, "Square");
   let pieces, colors, hover = -1, pinned = -1, A, B, views;
   const s = stage($(el, "canvas"), () => draw());
 
   function build() {
-    A = shapes[from.value]; B = shapes[to.value];
+    A = shapeFor(from.value); B = shapeFor(to.value);
     pieces = equidecompose(A, B).sort((a, b) => area(b) - area(a)).pieces();
     colors = pieces.map((p) => placeColor(p.source));
     hover = pinned = -1;
@@ -164,7 +181,7 @@ function outline(ctx, P, view, dash = [5, 5]) {
   c.addEventListener("pointermove", (e) => { const i = pick(e); if (i !== hover) { hover = i; draw(); } c.style.cursor = i >= 0 ? "pointer" : "default"; });
   c.addEventListener("pointerleave", () => { hover = -1; draw(); });
   c.addEventListener("click", (e) => { const i = pick(e); pinned = i === pinned ? -1 : i; draw(); });
-  from.onchange = to.onchange = build;
+  from.onchange = to.onchange = $(el, "[data-reroll]").onclick = build;
   build();
 }
 
@@ -172,79 +189,127 @@ function outline(ctx, P, view, dash = [5, 5]) {
 {
   const el = document.getElementById("steps"), from = $(el, "[data-from]"), to = $(el, "[data-to]");
   const caption = $(el, "[data-caption]"), dots = $(el, "[data-dots]"), play = $(el, "[data-play]");
-  fillSelect(from, "Arrow"); fillSelect(to, "Hexagon");
+  fillSelect(from, "Random triangle"); fillSelect(to, "Square");
   const captions = [
     "<b>Triangulate.</b> Cut the shape into triangles.",
     "<b>Triangle → rectangle.</b> Cut each triangle at half its height and swing the two top corners down.",
     "<b>Rectangle → strip.</b> Halve or double each rectangle, then slide one part along a diagonal, so every strip is exactly as wide as the final square.",
     "<b>Stack.</b> The strips stack into a square with the shape's area.",
-    "<b>Overlay.</b> The other shape went through the same steps to the very same square. Lay one square on the other and cut along both sets of lines.",
-    "<b>Unstack.</b> Now follow the other shape's steps backwards: its strips…",
+    "<b>The other shape does the same.</b> Its triangles become strips that stack into a square of the same size. That square gets a quarter turn, so its strips stand upright.",
+    "<b>Overlay.</b> Slide the second square onto the first. Their strips cross, and so do both sets of cut lines.",
+    "<b>Cut.</b> Cut along every line. Each cell lies in one piece of the first square and one piece of the second: these cells are the final pieces.",
+    "<b>Unstack.</b> Now follow the second shape's steps backwards: its strips…",
     "<b>…its rectangles…</b>",
     "<b>…and its triangles.</b> Every piece has only slid and turned; none was flipped.",
   ];
-  // Stroke style per stage: seamless while a group moves as one, cut lines when the pieces matter.
-  const seam = [true, true, true, true, false, true, true, false];
-  let pos, colA, colB, tri, ext, at = 0, shown = 0, playing = false, wait = 0;
+  const last = captions.length - 1;
+  let data, A, B, ext, at = 0, shown = 0, playing = false, wait = 0;
   const s = stage($(el, "canvas"), () => draw());
 
   dots.innerHTML = captions.map((_, i) => `<button aria-label="Step ${i + 1}">${i + 1}</button>`).join("");
   [...dots.children].forEach((b, i) => (b.onclick = () => go(i)));
 
   function build() {
-    const A = shapes[from.value], B = shapes[to.value], d = equidecompose(A, B), pieces = d.pieces();
-    const W = d.side(), gap = W * 0.08, nA = d.triangles().source.length, nB = d.triangles().subject.length;
-    const lift = (P, i, n) => P.map(([x, y]) => [x, y + (i - (n - 1) / 2) * gap]);
-    pos = pieces.map((p) => [
-      p.steps[0], p.steps[1], lift(p.steps[3], p.triangles[0], nA), p.steps[3],
-      p.steps[4], lift(p.steps[4], p.triangles[1], nB), p.steps[6], p.steps[7],
-    ]);
-    colA = pieces.map((p) => groupColor(p.triangles[0]));
-    colB = pieces.map((p) => groupColor(p.triangles[1] + 3));
-    tri = d.triangles().source;
-    ext = extent(pos.flat());
+    A = shapeFor(from.value); B = shapeFor(to.value);
+    const d = equidecompose(A, B), pieces = d.pieces(), st = d.stages();
+    const W = d.side(), gap = W * 0.08, nA = st.source.triangles.length, nB = st.subject.triangles.length;
+    // Spread the strips apart: the source's lie flat (stacked in y); the subject's square has had
+    // a quarter turn, so its strips stand upright (stacked in x, in reverse).
+    const liftY = (P, i) => P.map(([x, y]) => [x, y + (i - (nA - 1) / 2) * gap]);
+    const liftX = (P, i) => P.map(([x, y]) => [x - (i - (nB - 1) / 2) * gap, y]);
+    // Every layer is a list of pieces, each with named positions in shape units, plus colors.
+    data = {
+      tri: { col: st.source.triangles.map((_, i) => groupColor(i)), at: st.source.triangles.map((t) => ({ tri: t })) },
+      rect: { col: st.source.rectangles.map((r) => groupColor(r.triangle)), at: st.source.rectangles.map((r) => ({ tri: r.steps[0], rect: r.steps[1] })) },
+      strip: {
+        col: st.source.strips.map((r) => groupColor(r.triangle)),
+        at: st.source.strips.map((r) => ({ rect: r.steps[1], lifted: liftY(r.steps[3], r.triangle), square: r.steps[3] })),
+      },
+      other: {
+        col: st.subject.strips.map((r) => groupColor(r.triangle + 3)),
+        at: st.subject.strips.map((r) => ({ tri: r.steps[0], square: r.steps[3] })),
+      },
+      // Final pieces wear both parents' colors: the first square's, washed with the second's.
+      final: {
+        col: pieces.map((p) => groupColor(p.triangles[0])),
+        over: pieces.map((p) => groupColor(p.triangles[1] + 3)),
+        at: pieces.map((p) => {
+          // Exploded view of the cut square: every cell pushed out from the middle, so the cells read as pieces.
+          const c = mean(p.steps[4]);
+          return {
+            square: p.steps[4],
+            exploded: p.steps[4].map(([x, y]) => [x + c[0] * 0.22, y + c[1] * 0.22]),
+            lifted: liftX(p.steps[4], p.triangles[1]), rect: p.steps[6], tri: p.steps[7],
+          };
+        }),
+      },
+    };
+    const xs = (list) => extent(list)[0];
+    ext = {
+      left: Math.max(xs(st.source.triangles), xs(data.rect.at.map((a) => a.rect)), xs(data.strip.at.map((a) => a.lifted))),
+      mid: xs(data.final.at.map((a) => a.exploded)),
+      right: Math.max(xs(data.other.at.map((a) => a.tri)), xs(data.final.at.map((a) => a.lifted)), xs(data.final.at.map((a) => a.rect))),
+      y: extent([...data.strip.at.map((a) => a.lifted), ...data.final.at.map((a) => a.lifted), ...data.rect.at.map((a) => a.rect), A, B])[1],
+    };
     draw();
   }
 
+  // What each step shows: layers of [layer, from, to, slotFrom, slotTo, alpha]. Slots: -1 left
+  // (source), 0 middle (square), 1 right (subject). At rest on step i the "to" positions are shown;
+  // moving into step i, pieces travel from "from" to "to". Each step's new cuts appear first.
+  // The second square is drawn see-through while it lies on the first.
+  const plan = [
+    [["tri", "tri", "tri", -1, -1]],
+    [["rect", "tri", "rect", -1, -1]],
+    [["strip", "rect", "lifted", -1, -1]],
+    [["strip", "lifted", "square", -1, 0]],
+    [["strip", "square", "square", 0, 0], ["other", "tri", "square", 1, 1]],
+    [["strip", "square", "square", 0, 0], ["other", "square", "square", 1, 0, 0.5]],
+    [["final", "square", "exploded", 0, 0]],
+    [["final", "exploded", "lifted", 0, 1]],
+    [["final", "lifted", "rect", 1, 1]],
+    [["final", "rect", "tri", 1, 1]],
+  ];
+
   function go(i) {
-    at = Math.max(0, Math.min(captions.length - 1, i));
+    at = Math.max(0, Math.min(last, i));
     caption.innerHTML = captions[at];
     [...dots.children].forEach((b, j) => b.setAttribute("aria-current", j === at));
   }
 
   function draw() {
-    if (!pos || !s.w) return;
-    const { ctx, w, h } = s, view = { x: w / 2, y: h / 2, k: 0.92 * Math.min(w / (2 * ext[0]), h / (2 * ext[1])) };
+    if (!data || !s.w) return;
+    const { ctx, w, h } = s;
+    const k = 0.9 * Math.min(w / (6 * Math.max(ext.left, ext.mid, ext.right)), h / (2 * ext.y));
+    const view = { x: w / 2, y: h / 2, k }, D = w / (3 * k);
+    const place = (P, slot) => (slot ? P.map(([x, y]) => [x + slot * D, y]) : P);
     ctx.clearRect(0, 0, w, h);
-    const lo = Math.floor(shown), hi = Math.min(lo + 1, captions.length - 1), f = ease(shown - lo);
-    const polys = pos.map((p) => (lo === hi || f === 0 ? p[lo] : tween(p[lo], p[hi])(f)));
-    // Colors follow the source's triangles up to the square, then the subject's.
-    const mix = clamp(shown - 3);
-    drawPieces(ctx, polys, colA, view, { seam: seam[Math.round(shown)] });
-    if (mix > 0) drawPieces(ctx, polys, colB, view, { seam: seam[Math.round(shown)], alpha: mix });
-    if (shown < 0.5) {
-      ctx.strokeStyle = css("--panel");
-      ctx.lineWidth = 1.5;
-      tri.forEach((t) => { path(ctx, t, view); ctx.stroke(); });
+    outline(ctx, place(A, -1), view);
+    outline(ctx, place(B, 1), view);
+    // Moving into step i = ceil(shown): progress f. At rest, f = 1 on step `at`.
+    const i = Math.ceil(shown - 1e-9), f = i === 0 ? 1 : ease(1 - (i - shown));
+    for (const [name, a, b, sa, sb, alpha = 1] of plan[i]) {
+      const L = data[name];
+      const polys = L.at.map((p) => (f >= 1 ? place(p[b], sb) : tween(place(p[a], sa), place(p[b], sb))(f)));
+      drawPieces(ctx, polys, L.col, view, { alpha });
+      if (L.over) drawPieces(ctx, polys, L.over, view, { alpha: 0.5 });
     }
   }
 
   animate(el, (dt) => {
-    if (playing) {
-      if (Math.abs(shown - at) < 1e-3) {
-        wait += dt;
-        if (wait > 1.6) {
-          wait = 0;
-          if (at < captions.length - 1) go(at + 1);
-          else { playing = false; play.textContent = "Replay"; }
-        }
+    if (playing && Math.abs(shown - at) < 1e-3) {
+      wait += dt;
+      if (wait > 1.8) {
+        wait = 0;
+        if (at < last) go(at + 1);
+        else { playing = false; play.textContent = "Replay"; }
       }
     }
     if (shown !== at) {
-      const step = dt / 1.3;
-      shown = Math.abs(at - shown) <= step ? at : shown + Math.sign(at - shown) * step;
-      // Jumping more than one step: move straight there through the stages in between.
-      if (Math.abs(at - shown) > 1.05) shown = at - Math.sign(at - shown) * 1;
+      const step = dt / 1.4;
+      // Going back, or jumping ahead several steps: land just before the target, then animate in.
+      if (at < shown || at - shown > 1) shown = Math.max(0, at - 1);
+      shown = Math.min(at, shown + step);
       draw();
     }
   });
@@ -255,7 +320,7 @@ function outline(ctx, P, view, dash = [5, 5]) {
     playing = !playing;
     play.textContent = playing ? "Pause" : "Play";
   };
-  from.onchange = to.onchange = () => { build(); };
+  from.onchange = to.onchange = $(el, "[data-reroll]").onclick = () => { shown = at === 0 ? 0 : at - 1; build(); };
   go(0);
   build();
 }
@@ -263,7 +328,7 @@ function outline(ctx, P, view, dash = [5, 5]) {
 /* ---------- 04 drag ---------- */
 {
   const el = document.getElementById("drag"), to = $(el, "[data-to]"), readout = $(el, "[data-readout]");
-  fillSelect(to, "Square");
+  fillSelect(to, "Square", false);
   const start = () => normalize([[-0.9, 0.55], [0.15, 0.7], [0.95, 0.35], [0.7, -0.45], [-0.05, -0.95], [-0.75, -0.35]]);
   let P = start(), pieces, colors, views, grab = -1, B, dirty = true;
   const s = stage($(el, "canvas"), () => draw());
@@ -317,7 +382,7 @@ function outline(ctx, P, view, dash = [5, 5]) {
 /* ---------- 05 draw ---------- */
 {
   const el = document.getElementById("draw"), to = $(el, "[data-to]"), hint = $(el, "[data-hint]"), readout = $(el, "[data-readout]");
-  fillSelect(to, "Circle");
+  fillSelect(to, "Circle", false);
   let pts = [], closed = false, cursor = null, tweens, colors, T = 0, clock = 0, views;
   const s = stage($(el, "canvas"), () => draw());
   const say = () => {
@@ -428,12 +493,15 @@ function outline(ctx, P, view, dash = [5, 5]) {
     const c = document.createElement("canvas");
     thumbs.prepend(c);
     while (thumbs.children.length > 24) thumbs.lastChild.remove();
-    const dpr = devicePixelRatio || 1, size = c.getBoundingClientRect().width || 110;
-    c.width = c.height = size * dpr;
+    const dpr = devicePixelRatio || 1, w = c.getBoundingClientRect().width || 220, h = w / 2;
+    c.width = w * dpr;
+    c.height = h * dpr;
     const ctx = c.getContext("2d");
     ctx.scale(dpr, dpr);
-    const pieces = d.pieces(), view = { x: size / 2, y: size / 2, k: size / 2.6 };
-    drawPieces(ctx, pieces.map((p) => p.subject), pieces.map((p) => placeColor(p.source)), view);
+    // The pair side by side: the random source on the left, the random subject on the right.
+    const pieces = d.pieces(), colors = pieces.map((p) => placeColor(p.source)), k = h / 2.7;
+    drawPieces(ctx, pieces.map((p) => p.source), colors, { x: w / 4, y: h / 2, k });
+    drawPieces(ctx, pieces.map((p) => p.subject), colors, { x: (3 * w) / 4, y: h / 2, k });
     ctx.font = "600 13px ui-monospace, monospace";
     ctx.fillStyle = r.ok ? css("--good") : css("--bad");
     ctx.fillText(r.ok ? "✓" : "✗", 6, 16);
