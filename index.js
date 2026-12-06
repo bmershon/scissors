@@ -1,2 +1,1 @@
-export { equidecompose } from "./src/equidecompose/equidecompose";
-export { equidecomposeMesh } from "./src/equidecompose/equidecomposeMesh";
+export { equidecompose, equidecomposeMesh, triangulate } from "./src/equidecompose.js";

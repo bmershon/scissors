@@ -1,6 +1,6 @@
 {
   "name": "scissors",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Compute a layout for cutting up polygon and rearranging the pieces to form another polygon of equal area.",
   "keywords": [
     "d3",
@@ -16,25 +16,23 @@
     "name": "Brooks Mershon and Joy Patel"
   },
   "main": "build/scissors.js",
-  "jsnext:main": "index",
   "repository": {
     "type": "git",
-    "url": "https://github.com/scissors.git"
+    "url": "https://github.com/bmershon/scissors.git"
   },
   "scripts": {
-    "pretest": "rm -rf build && mkdir build && json2module package.json > build/package.js && rollup -f umd -g d3-polygon:d3,d3-array:d3,earcut:earcut -n scissors -o build/scissors.js -- index.js",
-    "prepublish": "npm run test && uglifyjs build/scissors.js -c -m -o build/scissors.min.js",
-    "test": "tape 'test/**/*-test.js' && eslint index.js src"
+    "build": "esbuild index.js --bundle --format=esm --outfile=build/scissors.mjs && esbuild index.js --bundle --format=iife --global-name=scissors --outfile=build/scissors.js && esbuild index.js --bundle --minify --format=iife --global-name=scissors --outfile=build/scissors.min.js",
+    "pretest": "npm run build",
+    "test": "node --test test/*-test.js"
   },
   "dependencies": {
-    "d3-array": "^1.0.0",
-    "d3-polygon": "^1.0.0"
+    "d3-array": "^3.2.4",
+    "d3-polygon": "^3.0.1",
+    "earcut": "^3.0.2"
   },
   "devDependencies": {
-    "json2module": "0.0",
-    "rollup": "0.25",
-    "tape": "4",
-    "uglify-js": "2",
-    "eslint": "^3.0.0"
-  }
+    "esbuild": "^0.28.2"
+  },
+  "type": "module",
+  "module": "build/scissors.mjs"
 }
