@@ -21,9 +21,10 @@
     "url": "https://github.com/bmershon/scissors.git"
   },
   "scripts": {
-    "build": "esbuild index.js --bundle --format=esm --outfile=build/scissors.mjs && esbuild index.js --bundle --format=iife --global-name=scissors --outfile=build/scissors.js && esbuild index.js --bundle --minify --format=iife --global-name=scissors --outfile=build/scissors.min.js",
+    "build": "esbuild index.js --bundle --format=esm --outfile=build/scissors.mjs && esbuild index.js --bundle --format=iife --global-name=scissors --outfile=build/scissors.js && esbuild index.js --bundle --minify --format=iife --global-name=scissors --outfile=build/scissors.min.js && cp build/scissors.mjs docs/scissors.mjs",
     "pretest": "npm run build",
-    "test": "node --test test/*-test.js"
+    "test": "node --test test/*-test.js",
+    "site": "npm run build && python3 -m http.server 8000 -d docs"
   },
   "dependencies": {
     "d3-array": "^3.2.4",

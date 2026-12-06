@@ -1,106 +1,117 @@
 # scissors
 
-*This project was developed by Brooks Mershon and Joy Patel for [Chris Tralie's](http://ctralie.com) Digital 3D Geometry (MATH 290) course taught at Duke University during Spring 2016.*
+*Developed by Brooks Mershon and Joy Patel for [Chris Tralie's](http://ctralie.com) Digital 3D Geometry (MATH 290) course at Duke University, spring 2016. Rebuilt in 2026.*
 
-**Note: Numerical precision related bugs persist. See the [issues](https://github.com/bmershon/scissors/issues) to find out more.**
+**▶ [Interactive examples](https://bmershon.github.io/scissors/)**
 
-[<img alt="Square to Hexagon equidecomposition" src="https://github.com/bmershon/d3-equidecompose/blob/master/img/correspondences-teaser.png" width="420" height="219">](http://bl.ocks.org/bmershon/29eb32dbf49408e92924ee63b01cb772)[<img alt="Square to Hexagon equidecomposition" src="https://github.com/bmershon/d3-equidecompose/blob/master/img/square-to-triangle-teaser.png" width="420" height="219">](http://bl.ocks.org/bmershon/671778fb88cf6c1e8bcb1b20ebb5a385)
+[![A star cut into pieces that rearrange into a heart](img/teaser.png)](https://bmershon.github.io/scissors/)
 
-The *scissors* module implements the *[equidecomposition](http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/)* of one [simple polygon](https://en.wikipedia.org/wiki/Simple_polygon) into another simple polygon of equal area. A decomposition for two such polygons produces polygons which can be rearranged by rigid translation and rotation to form either polygon. Such a decomposition is also known as scissors congruence.
+The *scissors* module implements the *[equidecomposition](http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/)* of one [simple polygon](https://en.wikipedia.org/wiki/Simple_polygon) into another simple polygon of equal area. It cuts the first polygon into pieces that rearrange into the second by sliding and turning alone, with no flipping. This is also known as scissors congruence, and the Wallace–Bolyai–Gerwien theorem says it is always possible.
 
-## development
+## How it works
 
-To install development and runtime dependences, run the following command in the root directory:
+The construction follows Tralie's notes:
 
-```
-npm install
-```
+1. Triangulate both polygons (with [earcut](https://github.com/mapbox/earcut)).
+2. Cut each triangle at half its height and swing the two top corners down to make a rectangle.
+3. Halve or double each rectangle, then slide one part along a diagonal (the "escalator"), so every strip is exactly as wide as the final square.
+4. Stack the strips into a square with the polygon's area.
+5. Do the same for the other polygon, lay one square on the other, and cut along both sets of lines.
 
-The *node_modules/* directory is created by the node package manager to hold all the dependences for the project.
+Every overlap is one piece. Run backwards through the first polygon's steps, it lands in the first polygon. Run backwards through the second's, it lands in the second.
 
-There are two targets that can be built from the files in the *src/* directory:
+### What changed in 2026
 
-- The file *build/foo.js* is built from *foo.js* and defines exports used for testing partial functionality on a global module `foo`.
-- The file *build/scissors.js* is built from *index.js* and defines exports for this module's default global `scissors`.
+The 2016 code lost pieces to floating-point round-off (issues #32, #38, #42). It replayed a long history of transforms for every piece, and it relied on cut points landing exactly on shared vertices. On a test of 290 shape pairs, only 9 came out right and 46 crashed.
 
-#### A separate build target
+The construction is the same; the bookkeeping is new:
 
-The file *foo.js* defines all the exports to be included in a global called `foo`. This module makes available functionality that would not otherwise be exported in the d3-equidecompose module. For development purposes, this global lets *foo* functionality be tested.
+- Each triangle is first moved into its own frame, with its longest side on the x-axis. Every later cut is then horizontal, vertical, or the one escalator diagonal.
+- Each piece carries one rigid motion (a rotation and a translation) instead of a history to replay.
+- Both squares are the same axis-aligned square, so no alignment step is needed.
+- Pieces are clipped against each other with a tolerance scaled to the shape, and slivers of pure round-off are dropped.
 
-*Using a developmental build of the scissors functions.*
-```html
-<script src="evscript>
+The test suite checks thousands of random and hand-picked pairs, including tiny, huge, needle-thin and 200-sided polygons. In every case the pieces cover both polygons with no gaps or overlaps, and each pair of matching pieces is congruent.
 
-var foo = foo.bar;
-```
+## Usage
 
-To rebuild *foo.js*:
+```js
+import { equidecompose } from "scissors";
 
-```
-npm run foo
-```
+const square = [[0, 0], [200, 0], [200, 200], [0, 200]];
+const triangle = [[0, 0], [300, 0], [120, 220]];
 
-#### scissors
-
-The file *index.js* defines all the exports to be included in a `scissors` global module.
-
-*Using the scissors module.*
-```html
-<script src="scissors.js"></script>
-
-var A = [a, b, c, e, f, g, h, i, j];
-var B = [k, l, m, n]; // same area as A
-
-var decomposition = scissors.equidecompose(A, B);
-var source = decomposition.source(); // polygons placed in source polygon A
-var subject = decompositon.subject(); // polygons placed in subject polygon B
+const d = equidecompose(square, triangle);
+d.source();  // pieces placed in the square
+d.subject(); // the same pieces, in the same order, placed in the triangle
 ```
 
-To rebuild *scissors.js*:
-
-```
-npm run pretest
-```
+In a browser without a bundler, load *build/scissors.js*, which defines a global `scissors`.
 
 ## API Reference
 
-#### Polygon to Polygon
+<a name="equidecompose" href="#equidecompose">#</a> scissors.<b>equidecompose</b>(<i>source</i>, <i>subject</i>)
 
-<a name="equidecompose" href="#equidecompose">#</a> scissors.<b>equidecompose</b>(source, subject)
+Creates a *decomposition* of the simple polygon **source** into the simple polygon **subject**. Polygons are arrays of `[x, y]` points in either winding order, and they are triangulated with earcut.
 
-Creates a *decomposition* of the specified **source** polygon into the **subject** polygon with the same area. Input polygons are triangulated using the earcut method.
+If the two polygons have different areas, the subject is scaled about its centroid to match the source's area (see *decomposition*.scale()).
 
-If the subject polygon does not have the same area as the subject polygon, the decomposition will be computed as if the subject were scaled about its centroid so that the source and subject are of equal area.
+<a name="equidecompose_mesh" href="#equidecompose_mesh">#</a> scissors.<b>equidecomposeMesh</b>(<i>source</i>, <i>subject</i>)
 
-#### Mesh to Mesh
+The same, for shapes already given as lists of triangles.
 
-<a name="equidecompose_mesh" href="#equidecompose_mesh">#</a> scissors.<b>equidecomposeMesh</b>(source, subject)
+<a name="triangulate" href="#triangulate">#</a> scissors.<b>triangulate</b>(<i>polygon</i>)
 
-Creates a *decomposition* of the specified **source** mesh into the **subject** mesh with the same area. Input meshes are assumed to be triangulations of polygons with counterclockwise winding.
-
-If the subject polygon does not have the same area as the subject polygon, the decomposition will be computed as if the subject were scaled about its centroid so that the source and subject are of equal area.
+The earcut triangulation used by equidecompose, as a list of counterclockwise triangles.
 
 #### *Decomposition*
 
-<a name="decomposition_sources" href="#decomposition_sources">#</a> <i>decomposition</i>.<b>source</b>()
+<a name="decomposition_source" href="#decomposition_source">#</a> <i>decomposition</i>.<b>source</b>()
 
-Returns an array of polygons with counterclockwise winding represented as arrays of positions. Each polygon is positioned within the source polygon used to create a decomposition, and its index within the returned array matches the corresponding index of the subject polygon.
+Returns the pieces placed in the source polygon, as arrays of positions. The *i*-th source piece corresponds to the *i*-th subject piece.
 
-<a name="decomposition_subjects" href="#decomposition_subjects">#</a> <i>decomposition</i>.<b>subject</b>()
+<a name="decomposition_subject" href="#decomposition_subject">#</a> <i>decomposition</i>.<b>subject</b>()
 
-Returns an array of polygons with counterclockwise winding represented as arrays of positions. Each polygon is positioned within the subject polygon used to create a decomposition, and its index within the returned array matches the corresponding index of the source polygon.
+Returns the same pieces placed in the subject polygon (scaled to the source's area).
 
-<a name="decomposition_sort" href="#decomposition_sort">#</a> <i>decomposition</i>.<b>sort</b>([comparator])
+<a name="decomposition_scale" href="#decomposition_scale">#</a> <i>decomposition</i>.<b>scale</b>()
 
-A comparator function which takes two input arrays representing the respective positions of two polygons may be passed into *decomposition*.filter() in order to change the output ordering of subject and source polygons. Subject and source polygons will remain in correspondence with one another regardless of the provided comparator function. If no comparator is passed in, the current comparator is returned.
+Returns the factor the subject was scaled by, about its centroid.
+
+<a name="decomposition_sort" href="#decomposition_sort">#</a> <i>decomposition</i>.<b>sort</b>(<i>comparator</i>)
+
+Reorders the pieces by comparing their source positions with **comparator**, keeping every source piece paired with its subject piece. Returns the decomposition.
+
+```js
+// Largest pieces first.
+d.sort((a, b) => Math.abs(d3.polygonArea(b)) - Math.abs(d3.polygonArea(a)));
+```
+
+<a name="decomposition_pieces" href="#decomposition_pieces">#</a> <i>decomposition</i>.<b>pieces</b>()
+
+Returns everything known about each piece, for drawing and animation:
+
+- `source`, `subject`: the piece's position in each polygon.
+- `square`: its position in the common square [0, side] × [0, side].
+- `motion`: the rigid motion `[cos, sin, dx, dy]` that maps the source piece onto the subject piece (`p → [cos·x − sin·y + dx, sin·x + cos·y + dy]`), and `angle`, its rotation in radians.
+- `triangles`: indices of the source and subject triangles the piece came from.
+- `steps`: its position after each stage. These are the source triangle, rectangle, strip and square, then the subject square, strip, rectangle and triangle. The rectangle and strip stages are drawn over their triangle, and each square is centered on its polygon's centroid.
+
+<a name="decomposition_side" href="#decomposition_side">#</a> <i>decomposition</i>.<b>side</b>()
+
+The side of the common square.
+
+<a name="decomposition_triangles" href="#decomposition_triangles">#</a> <i>decomposition</i>.<b>triangles</b>()
+
+The two triangulations, as `{ source, subject }` (the subject already scaled).
+
+## Development
 
 ```
-var source = decomposition
-    .sort(comparator)
-    .source();
-
-// Polygons returned in descending order of area.
-function comparator(a, b) {
-  return -(d3.polygonArea(a) - d3.polygonArea(b));
-}
+npm install
+npm test          # builds, then runs the test suite
+node test/fuzz.js 500 7   # 500 random pairs with seed 7, plus every pair of named shapes
+npm run site      # builds and serves the examples at http://localhost:8000
 ```
+
+*build/scissors.mjs* is an ES module, *build/scissors.js* defines the global `scissors`, and *build/scissors.min.js* is the minified global build. The examples in *docs/* are published with GitHub Pages.

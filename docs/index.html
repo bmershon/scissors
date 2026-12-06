@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>scissors: cut any polygon into any other</title>
+<meta name="description" content="Interactive examples of scissors congruence: cut a polygon into pieces that rearrange into any other polygon of the same area.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 58 32 6l26 52z' fill='%23e0663d'/%3E%3Cpath d='M32 6v52M19 32h26' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f7f5f0;--panel:#ffffff;--fg:#1d1b18;--muted:#6a645b;--line:#e3ddd2;--accent:#d2552c;--accent-fg:#fff;--good:#2f7d4f;--bad:#c0392b;--outline:rgba(29,27,24,.55);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141311;--panel:#1d1c19;--fg:#efebe3;--muted:#a59e92;--line:#34312b;--accent:#ef7a50;--accent-fg:#141311;--good:#5cc489;--bad:#ff7b6b;--outline:rgba(239,235,227,.55);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--sans)}
+main{max-width:1040px;margin:0 auto;padding:40px 20px 60px}
+header{display:grid;gap:10px;margin-bottom:28px}
+h1{font:600 clamp(40px,7vw,64px)/1 var(--serif);margin:0;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+.lede{font-size:19px;max-width:44em;margin:0;color:var(--fg)}
+.byline{color:var(--muted);font-size:14px;margin:0}
+.byline a,.foot a,p a{color:inherit}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin:22px 0;display:grid;gap:14px}
+h2{font:600 26px/1.15 var(--serif);margin:0;letter-spacing:-.01em}
+h2 small{font:500 13px var(--mono);color:var(--muted);margin-right:10px;letter-spacing:0}
+section>p{margin:0;max-width:46em;color:var(--muted)}
+canvas{display:block;width:100%;border-radius:10px;background:var(--bg);touch-action:none;user-select:none;-webkit-user-select:none}
+.wide{aspect-ratio:2/1}
+.tall{aspect-ratio:16/10}
+@media (max-width:640px){.wide,.tall{aspect-ratio:1/1}}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+label{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
+select,button{font:500 15px var(--sans);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:38px;padding:0 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:min(320px,60vw);accent-color:var(--accent)}
+.readout{font:13px var(--mono);color:var(--muted);margin-left:auto}
+.caption{min-height:3.2em;font-size:17px;margin:0;max-width:46em}
+.caption b{color:var(--accent);font-weight:600}
+.dots{display:flex;gap:6px}
+.dots button{width:30px;padding:0;font:500 13px var(--mono)}
+.dots button[aria-current="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font:600 24px var(--mono)}
+.stat span{font-size:13px;color:var(--muted)}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.thumbs canvas{aspect-ratio:1}
+code{font:14px var(--mono)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font:13.5px/1.5 var(--mono);margin:0}
+.foot{color:var(--muted);font-size:14px;text-align:center;margin-top:30px}
+.hint{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>scissors<span>.</span></h1>
+  <p class="lede">Any polygon can be cut into finitely many pieces that rearrange, by sliding and turning only, into any other polygon of the same area. That's the Wallace–Bolyai–Gerwien theorem. This library finds the cuts.</p>
+  <p class="byline">By Brooks Mershon and Joy Patel for Chris Tralie's Digital 3D Geometry course at Duke, spring 2016. Rebuilt in 2026. <a href="https://github.com/bmershon/scissors">Source on GitHub</a>.</p>
+</header>
+
+<section id="morph">
+  <h2><small>01</small>Any shape into any other</h2>
+  <p>Every piece keeps its shape. Each one only slides and turns, and together they tile both polygons exactly. Colors show where each piece started.</p>
+  <canvas class="wide"></canvas>
+  <div class="controls">
+    <label>From <select data-from></select></label>
+    <label>To <select data-to></select></label>
+    <button class="primary" data-play>Pause</button>
+    <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Morph progress" data-t>
+    <span class="readout" data-readout></span>
+  </div>
+</section>
+
+<section id="pairs">
+  <h2><small>02</small>Find a piece's twin</h2>
+  <p>Point at any piece on either side to light up the same piece in the other shape. Click to pin it.</p>
+  <canvas class="wide"></canvas>
+  <div class="controls">
+    <label>Left <select data-from></select></label>
+    <label>Right <select data-to></select></label>
+    <span class="readout" data-readout></span>
+  </div>
+</section>
+
+<section id="steps">
+  <h2><small>03</small>How the cuts are found</h2>
+  <p>The method from <a href="http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/">Tralie's notes</a>: turn both shapes into the same square, lay one square on the other, and cut along both sets of lines.</p>
+  <canvas class="tall"></canvas>
+  <p class="caption" data-caption></p>
+  <div class="controls">
+    <button data-prev aria-label="Previous step">←</button>
+    <div class="dots" data-dots></div>
+    <button data-next aria-label="Next step">→</button>
+    <button class="primary" data-play>Play</button>
+    <label>From <select data-from></select></label>
+    <label>To <select data-to></select></label>
+  </div>
+</section>
+
+<section id="drag">
+  <h2><small>04</small>Drag the corners</h2>
+  <p>The dissection is recomputed every time a corner moves. If a move would make the edges cross, the last good shape is kept.</p>
+  <canvas class="wide"></canvas>
+  <div class="controls">
+    <label>Into <select data-to></select></label>
+    <button data-reset>Reset</button>
+    <span class="readout" data-readout></span>
+  </div>
+</section>
+
+<section id="draw">
+  <h2><small>05</small>Draw your own</h2>
+  <p>Click to place corners on the left. Click the first corner again, or press Enter, to close the shape. It then cuts itself into the shape you pick.</p>
+  <canvas class="wide"></canvas>
+  <div class="controls">
+    <label>Into <select data-to></select></label>
+    <button data-clear>Clear</button>
+    <span class="hint" data-hint></span>
+    <span class="readout" data-readout></span>
+  </div>
+</section>
+
+<section id="check">
+  <h2><small>06</small>Checked, not hoped</h2>
+  <p>The 2016 version lost pieces to floating-point round-off. On a test of 290 shape pairs, only 9 came out right. This version runs every random pair below through the same checks as the test suite: the pieces cover both shapes with no gaps or overlaps, and every pair of pieces is congruent.</p>
+  <div class="controls">
+    <button class="primary" data-run>Check 300 random pairs</button>
+    <span class="readout" data-readout></span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b data-n>0</b><span>pairs checked</span></div>
+    <div class="stat"><b data-ok class="good">0</b><span>exact dissections</span></div>
+    <div class="stat"><b data-gap>–</b><span>worst area gap</span></div>
+    <div class="stat"><b data-avg>–</b><span>pieces on average</span></div>
+  </div>
+  <div class="thumbs" data-thumbs></div>
+</section>
+
+<section id="use">
+  <h2><small>07</small>Use it</h2>
+<pre>import { equidecompose } from "scissors";
+
+const d = equidecompose(square, star);   // any two simple polygons
+d.source();    // pieces placed in the square
+d.subject();   // the same pieces, in the same order, placed in the star
+d.scale();     // how much the star was scaled to match the square's area
+d.pieces();    // per piece: motion, angle, and its position after every stage</pre>
+</section>
+
+<p class="foot">scissors is MIT licensed. <a href="https://github.com/bmershon/scissors">github.com/bmershon/scissors</a></p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
