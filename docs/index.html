@@ -30,8 +30,8 @@ h2 small{font:500 13px var(--mono);color:var(--muted);margin-right:10px;letter-s
 section>p{margin:0;max-width:46em;color:var(--muted)}
 canvas{display:block;width:100%;border-radius:10px;background:var(--bg);touch-action:none;user-select:none;-webkit-user-select:none}
 .wide{aspect-ratio:2/1}
-.tall{aspect-ratio:16/10}
-@media (max-width:640px){.wide,.tall{aspect-ratio:1/1}}
+.tall{aspect-ratio:12/5}
+@media (max-width:640px){.wide{aspect-ratio:1/1}.tall{aspect-ratio:3/2}}
 .controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 label{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
 select,button{font:500 15px var(--sans);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:38px;padding:0 12px;cursor:pointer}
@@ -49,8 +49,8 @@ input[type=range]{width:min(320px,60vw);accent-color:var(--accent)}
 .stat b{display:block;font:600 24px var(--mono)}
 .stat span{font-size:13px;color:var(--muted)}
 .good{color:var(--good)}.bad{color:var(--bad)}
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
-.thumbs canvas{aspect-ratio:1}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.thumbs canvas{aspect-ratio:2/1}
 code{font:14px var(--mono)}
 pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font:13.5px/1.5 var(--mono);margin:0}
 .foot{color:var(--muted);font-size:14px;text-align:center;margin-top:30px}
@@ -67,11 +67,12 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 
 <section id="morph">
   <h2><small>01</small>Any shape into any other</h2>
-  <p>Every piece keeps its shape. Each one only slides and turns, and together they tile both polygons exactly. Colors show where each piece started.</p>
+  <p>Every piece keeps its shape. Each one only slides and turns on its way across, and together they tile both polygons exactly. Colors show where each piece started.</p>
   <canvas class="wide"></canvas>
   <div class="controls">
     <label>From <select data-from></select></label>
     <label>To <select data-to></select></label>
+    <button data-reroll title="Draw new random shapes">New shapes</button>
     <button class="primary" data-play>Pause</button>
     <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Morph progress" data-t>
     <span class="readout" data-readout></span>
@@ -85,13 +86,14 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   <div class="controls">
     <label>Left <select data-from></select></label>
     <label>Right <select data-to></select></label>
+    <button data-reroll title="Draw new random shapes">New shapes</button>
     <span class="readout" data-readout></span>
   </div>
 </section>
 
 <section id="steps">
   <h2><small>03</small>How the cuts are found</h2>
-  <p>The method from <a href="http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/">Tralie's notes</a>: turn both shapes into the same square, lay one square on the other, and cut along both sets of lines.</p>
+  <p>The method from <a href="http://www.ctralie.com/Teaching/COMPSCI290/Lectures/Intro/">Tralie's notes</a>: turn both shapes into the same square, lay one square on the other, and cut along both sets of lines. Each step shows its new cuts first, then moves the pieces.</p>
   <canvas class="tall"></canvas>
   <p class="caption" data-caption></p>
   <div class="controls">
@@ -101,6 +103,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
     <button class="primary" data-play>Play</button>
     <label>From <select data-from></select></label>
     <label>To <select data-to></select></label>
+    <button data-reroll title="Draw new random shapes">New shapes</button>
   </div>
 </section>
 

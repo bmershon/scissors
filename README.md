@@ -16,7 +16,7 @@ The construction follows Tralie's notes:
 2. Cut each triangle at half its height and swing the two top corners down to make a rectangle.
 3. Halve or double each rectangle, then slide one part along a diagonal (the "escalator"), so every strip is exactly as wide as the final square.
 4. Stack the strips into a square with the polygon's area.
-5. Do the same for the other polygon, lay one square on the other, and cut along both sets of lines.
+5. Do the same for the other polygon, give its square a quarter turn so its strips run across the first square's, lay one on the other, and cut along both sets of lines.
 
 Every overlap is one piece. Run backwards through the first polygon's steps, it lands in the first polygon. Run backwards through the second's, it lands in the second.
 
@@ -28,7 +28,8 @@ The construction is the same; the bookkeeping is new:
 
 - Each triangle is first moved into its own frame, with its longest side on the x-axis. Every later cut is then horizontal, vertical, or the one escalator diagonal.
 - Each piece carries one rigid motion (a rotation and a translation) instead of a history to replay.
-- Both squares are the same axis-aligned square, so no alignment step is needed.
+- Both squares are the same axis-aligned square, so no alignment step is needed. The second gets an exact quarter turn so the two sets of strips cross, which turns what used to be long slivers into chunky cells.
+- Triangulation is earcut followed by edge flips to a constrained Delaunay triangulation, which avoids needle-thin triangles.
 - Pieces are clipped against each other with a tolerance scaled to the shape, and slivers of pure round-off are dropped.
 
 The test suite checks thousands of random and hand-picked pairs, including tiny, huge, needle-thin and 200-sided polygons. In every case the pieces cover both polygons with no gaps or overlaps, and each pair of matching pieces is congruent.
@@ -97,6 +98,10 @@ Returns everything known about each piece, for drawing and animation:
 - `triangles`: indices of the source and subject triangles the piece came from.
 - `steps`: its position after each stage. These are the source triangle, rectangle, strip and square, then the subject square, strip, rectangle and triangle. The rectangle and strip stages are drawn over their triangle, and each square is centered on its polygon's centroid.
 
+<a name="decomposition_stages" href="#decomposition_stages">#</a> <i>decomposition</i>.<b>stages</b>()
+
+The cuts made so far at each stage, for drawing the construction step by step. Returns `{ source, subject }`, each `{ triangles, rectangles, strips }`. `rectangles` are the pieces after each triangle is cut into a rectangle, with `steps` for the triangle and rectangle stages. `strips` are the pieces after the strip stage, with `steps` for the triangle, rectangle, strip and square stages. Each also records the index of the `triangle` it came from.
+
 <a name="decomposition_side" href="#decomposition_side">#</a> <i>decomposition</i>.<b>side</b>()
 
 The side of the common square.
@@ -111,6 +116,7 @@ The two triangulations, as `{ source, subject }` (the subject already scaled).
 npm install
 npm test          # builds, then runs the test suite
 node test/fuzz.js 500 7   # 500 random pairs with seed 7, plus every pair of named shapes
+node test/quality.js     # how many pieces, and how many are slivers, over every pair of example shapes
 npm run site      # builds and serves the examples at http://localhost:8000
 ```
 

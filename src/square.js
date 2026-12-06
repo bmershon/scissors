@@ -92,15 +92,18 @@ function rectangleToStrip(pieces, w, h, W, eps) {
 }
 
 // Stages 1-3 for a list of triangles; returns pieces tiling [0, W] x [0, W].
+// The returned list also has .rectangles: the stage-1 pieces, before stage 2 cut them.
 // Each piece gets steps[0..3]: motions to the triangle, rectangle, strip and square stages,
 // with stages 1 and 2 shown back in place over their triangle.
 export default function toSquare(triangles, W, eps) {
-  const all = [];
+  const all = [], rectangles = [];
   let y = 0;
   triangles.forEach((tri, i) => {
     const r = triangleToRectangle(tri, i, eps);
     const back = inverse(r.frame);
     r.pieces.forEach((p) => (p.steps = [identity, compose(back, p.T)]));
+    // Snapshot of the triangle-to-rectangle pieces before the strip stage cuts them further.
+    for (const p of r.pieces) rectangles.push({ poly: p.poly.slice(), T: p.T, steps: p.steps.slice(), triangle: i });
     const s = rectangleToStrip(r.pieces, r.w, r.h, W, eps);
     for (const p of s.pieces) {
       p.steps.push(compose(back, p.T));
@@ -110,5 +113,6 @@ export default function toSquare(triangles, W, eps) {
     }
     y += s.H;
   });
+  all.rectangles = rectangles;
   return all;
 }
